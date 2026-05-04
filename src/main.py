@@ -33,45 +33,45 @@ BANNER = r"""
 """
 
 
-def cmd_build() -> dict:
-    print(f"\n  Starting crawl of {BASE_URL} …")
+def cmd_build() -> tuple:
+    print(f"\n  Starting crawl of {BASE_URL} ...")
     print(f"  (Politeness window: 6 s between requests)\n")
     pages = crawl(BASE_URL, verbose=True)
-    print(f"\n  Crawled {len(pages)} page(s). Building index …")
-    index = build_index(pages)
-    print(f"  Index built: {len(index)} unique words.")
-    save_index(index, INDEX_FILE)
-    return index
+    print(f"\n  Crawled {len(pages)} page(s). Building index ...")
+    doc_index, inverted_index = build_index(pages)
+    print(f"  Index built: {len(doc_index)} pages, {len(inverted_index)} unique terms.")
+    save_index(doc_index, inverted_index, INDEX_FILE)
+    return doc_index, inverted_index
 
 
-def cmd_load() -> dict:
+def cmd_load() -> tuple:
     try:
         return load_index(INDEX_FILE)
     except FileNotFoundError as e:
         print(f"  [ERROR] {e}")
-        return {}
+        return {}, {}
 
 
-def cmd_print(index: dict, args: list[str]) -> None:
+def cmd_print(doc_index: dict, inverted_index: dict, args: list) -> None:
     if not args:
         print("  Usage: print <word>")
         return
-    if not index:
+    if not inverted_index:
         print("  [ERROR] No index loaded. Run 'build' or 'load' first.")
         return
-    print_postings(index, args[0])
+    print_postings(doc_index, inverted_index, args[0])
 
 
-def cmd_find(index: dict, args: list[str]) -> None:
+def cmd_find(doc_index: dict, inverted_index: dict, args: list) -> None:
     if not args:
-        print("  Usage: find <word> [word2] …")
+        print("  Usage: find <word> [word2] ...")
         return
-    if not index:
+    if not inverted_index:
         print("  [ERROR] No index loaded. Run 'build' or 'load' first.")
         return
 
     query = " ".join(args)
-    results = find_pages(index, query)
+    results = find_pages(doc_index, inverted_index, query)
 
     if not results:
         print(f"\n  No pages found for query: '{query}'\n")
@@ -97,7 +97,8 @@ def show_help() -> None:
 
 def main() -> None:
     print(BANNER)
-    index: dict = {}
+    doc_index: dict = {}
+    inverted_index: dict = {}
 
     while True:
         try:
@@ -114,13 +115,13 @@ def main() -> None:
         args = parts[1:]
 
         if command == "build":
-            index = cmd_build()
+            doc_index, inverted_index = cmd_build()
         elif command == "load":
-            index = cmd_load()
+            doc_index, inverted_index = cmd_load()
         elif command == "print":
-            cmd_print(index, args)
+            cmd_print(doc_index, inverted_index, args)
         elif command == "find":
-            cmd_find(index, args)
+            cmd_find(doc_index, inverted_index, args)
         elif command in ("help", "?"):
             show_help()
         elif command in ("exit", "quit", "q"):
